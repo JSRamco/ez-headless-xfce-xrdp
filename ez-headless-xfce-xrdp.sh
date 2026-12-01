@@ -101,9 +101,20 @@ fi
 rm -rf /var/lib/apt/lists/*
 apt-get update
 
-DEBIAN_FRONTEND=noninteractive apt-get install -y \
-  -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" \
-  xrdp xfce4 sakura firefox-esr dbus-x11
+apt_install() {
+  DEBIAN_FRONTEND=noninteractive apt-get install -y \
+    -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" \
+    xrdp xfce4 sakura firefox-esr dbus-x11
+}
+
+# A package's setup step (e.g. xrdp starting its service mid-install) can fail
+# once on the first pass and succeed on retry. Finish setup and retry once.
+if ! apt_install; then
+  echo "Package setup hit an error - finishing configuration and retrying once..."
+  DEBIAN_FRONTEND=noninteractive dpkg --configure -a \
+    --force-confdef --force-confold
+  apt_install
+fi
 
 # xrdp needs to read the snakeoil TLS key
 if getent group ssl-cert >/dev/null && id xrdp >/dev/null 2>&1; then
